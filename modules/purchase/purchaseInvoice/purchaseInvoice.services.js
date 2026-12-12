@@ -15,6 +15,7 @@ import { regexContains } from "../../../utils/escapeRegex.js";
 import { optionalObjectId, optionalSearchString } from "../../../utils/sanitizeInput.js";
 import { normalizeAttachments } from "../../upload/upload.utils.js";
 import { transactionListSort } from "../../../utils/documentSort.js";
+import { aggregateDocumentListSummary } from "../../../utils/listSummary.js";
 import {
   getDocumentDiscountAmount,
   sumDocumentItemQty,
@@ -257,7 +258,7 @@ export const getAllPurchaseInvoices = async ({
   }
 
   const skip = (page - 1) * limit;
-  const [data, total] = await Promise.all([
+  const [data, total, summary] = await Promise.all([
     PurchaseInvoice.find(filter)
       .populate("vendorId",    "name phone")
       .populate("warehouseId", "name code")
@@ -267,6 +268,7 @@ export const getAllPurchaseInvoices = async ({
       .sort(transactionListSort)
       .skip(skip).limit(limit).lean(),
     PurchaseInvoice.countDocuments(filter),
+    aggregateDocumentListSummary(PurchaseInvoice, filter),
   ]);
 
   const enriched = data.map(({ items, ...row }) => {
@@ -287,6 +289,7 @@ export const getAllPurchaseInvoices = async ({
     total,
     page: Number(page),
     totalPages: Math.ceil(total / limit),
+    summary,
     hasNext: page < Math.ceil(total / limit),
   };
 };

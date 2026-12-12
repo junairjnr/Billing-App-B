@@ -1,1 +1,10 @@
-  and  we need to it and also add warehouse concept for product ,  and the main things needed the purchase invoice and need stock report(fileds:sl.No,Item Name, hsn,uom,qty,actual price, warehouse)
+# Billing-App-B
+
+Express + MongoDB API for BROZCO. Frontend: `../Billing-App-F`.
+
+**Agents:** read `AGENTS.md` first. Also see `PRODUCTION_READINESS_REPORT.md`.
+
+```bash
+npm run dev
+npm test
+```

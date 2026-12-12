@@ -85,5 +85,13 @@ receiptPaymentSchema.index(
 );
 receiptPaymentSchema.index({ companyId: 1, partyId: 1, voucherType: 1 });
 receiptPaymentSchema.index({ companyId: 1, date: -1 });
+receiptPaymentSchema.index({
+  companyId: 1,
+  branchId: 1,
+  financialYearId: 1,
+  voucherType: 1,
+  createdAt: -1,
+  _id: -1,
+});
 
 export default mongoose.model("ReceiptPayment", receiptPaymentSchema);

@@ -271,4 +271,14 @@ Statuses are **evidence-based** from repository inspection and commands below—
 
 ---
 
+## 15. Agent documentation
+
+| File | Purpose |
+|------|---------|
+| `AGENTS.md` | Backend agent rules, tenant/accounting invariants, known pitfalls |
+
+Update `AGENTS.md` when APIs, schemas, sorting, permissions storage, or posting rules change.
+
+---
+
 *This report does not certify statutory GST compliance or financial audit correctness. It reflects repository state and local commands run on 2026-10-26.*

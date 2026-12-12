@@ -17,6 +17,7 @@ import {
   optionalSearchString,
 } from "../../../utils/sanitizeInput.js";
 import { transactionListSort } from "../../../utils/documentSort.js";
+import { aggregateDocumentListSummary } from "../../../utils/listSummary.js";
 import {
   calculateLineGst,
   DEFAULT_GST_PERCENT,
@@ -573,7 +574,7 @@ export const getAllSalesReturns = async ({
   if (safeCustomerId) filter.customerId = safeCustomerId;
 
   const skip = (Number(page) - 1) * Number(limit);
-  const [data, total] = await Promise.all([
+  const [data, total, summary] = await Promise.all([
     SalesReturn.find(filter)
       .populate("customerId", "name phone")
       .populate("warehouseId", "name code")
@@ -586,6 +587,7 @@ export const getAllSalesReturns = async ({
       .limit(Number(limit))
       .lean(),
     SalesReturn.countDocuments(filter),
+    aggregateDocumentListSummary(SalesReturn, filter),
   ]);
 
   const enriched = data.map(({ items, ...row }) => ({
@@ -600,6 +602,7 @@ export const getAllSalesReturns = async ({
     page: Number(page),
     totalPages: Math.ceil(total / Number(limit)),
     hasNext: Number(page) < Math.ceil(total / Number(limit)),
+    summary,
   };
 };
 

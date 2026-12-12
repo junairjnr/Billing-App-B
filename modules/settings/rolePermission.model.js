@@ -13,9 +13,9 @@ const rolePermissionSchema = new mongoose.Schema(
       enum: MANAGED_ROLES,
       required: true,
     },
+    // Plain object — permission keys use dots (e.g. dashboard.view); Mongoose Map forbids "." in keys.
     views: {
-      type: Map,
-      of: Boolean,
+      type: mongoose.Schema.Types.Mixed,
       default: {},
     },
   },

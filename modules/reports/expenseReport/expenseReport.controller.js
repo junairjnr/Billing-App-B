@@ -4,6 +4,7 @@ import ApiResponse from "../../../utils/ApiResponse.js";
 import Expense from "../../expense/expense.model.js";
 import { regexContains } from "../../../utils/escapeRegex.js";
 import { optionalSearchString } from "../../../utils/sanitizeInput.js";
+import { transactionListSort } from "../../../utils/documentSort.js";
 
 const toObjectId = (value) => {
   if (!value) return null;
@@ -47,7 +48,7 @@ export const expenseReport = asyncHandler(async (req, res) => {
   const [rows, total, summaryRows] = await Promise.all([
     Expense.find(filter)
       .select("expenseNo date category title amount paymentMode referenceNo status")
-      .sort({ date: -1, createdAt: -1 })
+      .sort(transactionListSort)
       .skip(skip)
       .limit(Number(limit))
       .lean(),

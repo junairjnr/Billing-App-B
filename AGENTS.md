@@ -1,0 +1,50 @@
+# Billing-App-B — Agent Guide
+
+Node/Express + MongoDB/Mongoose API for BROZCO accounting/billing. Pair with `../Billing-App-F`.
+
+## Stack
+
+- ESM (`"type": "module"`), Express 5, Mongoose 9, Socket.io
+- Entry: `server.js` → `app.js`; domain code under `modules/<area>/`
+- Shared: `utils/`, `middlewares/`, `config/`, `socket/`, `tests/`
+
+## Architecture
+
+- One module folder ≈ routes + controller + service + model
+- Tenant scope on almost every query: `companyId`, `branchId`, `financialYearId`
+- Mutations that touch stock/ledgers use `utils/withTransaction.js`
+- Journal postings live in `modules/accounting/journal/` — do not invent parallel ledgers
+- List sort for vouchers/invoices: `utils/documentSort.js` → `transactionListSort` (`createdAt: -1`, `_id: -1`). Reports may sort by document date then `createdAt`/`_id`
+- Permissions: `settings/rolePermission.model.js` + `customRole.model.js` store **plain objects** (`Mixed`), not Mongoose `Map` — keys contain dots (`dashboard.view`)
+
+## Hard rules
+
+1. Preserve double-entry, GST math, document numbering, FY isolation
+2. No force-push / destructive DB ops / schema migrations without approval
+3. Reuse `ApiError`, `ApiResponse`, `asyncHandler`, sanitize helpers
+4. Do not break existing API response shapes used by the frontend
+5. Prefer fixing in service layer; keep controllers thin
+6. After behavior changes, update this file and `PRODUCTION_READINESS_REPORT.md` when relevant
+
+## Common pitfalls
+
+| Issue | Fix |
+| --- | --- |
+| Same-day vouchers out of order | Use `transactionListSort`, not date-only sort |
+| Role permissions save fails on `.` keys | Never use `Map` for permission maps |
+| `/branches` list | Returns a **plain array**, not `{ data, total }` |
+| List Grand Total page-only | Document/expense lists return `summary` via `utils/listSummary.js` (full filter) |
+
+## Commands
+
+```bash
+npm run dev          # nodemon
+npm test             # node --test tests/**/*.test.js
+```
+
+Env: copy `.env.example`. Never commit secrets.
+
+## Docs to keep in sync
+
+- `AGENTS.md` (this file) — agent workflow + invariants
+- `PRODUCTION_READINESS_REPORT.md` — production checklist / known gaps

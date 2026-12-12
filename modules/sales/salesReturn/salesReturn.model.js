@@ -111,6 +111,13 @@ const salesReturnSchema = new mongoose.Schema(
 );
 
 salesReturnSchema.index({ companyId: 1, branchId: 1, financialYearId: 1 });
+salesReturnSchema.index({
+  companyId: 1,
+  branchId: 1,
+  financialYearId: 1,
+  createdAt: -1,
+  _id: -1,
+});
 salesReturnSchema.index(
   { companyId: 1, returnNo: 1, financialYearId: 1 },
   { unique: true }

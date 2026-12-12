@@ -11,6 +11,7 @@ import { getNextPurchaseReturnNo } from "../../documentNumber/documentNumber.ser
 import { regexContains } from "../../../utils/escapeRegex.js";
 import { optionalSearchString } from "../../../utils/sanitizeInput.js";
 import { transactionListSort } from "../../../utils/documentSort.js";
+import { aggregateDocumentListSummary } from "../../../utils/listSummary.js";
 import {
   getDocumentDiscountAmount,
   sumDocumentItemQty,
@@ -507,7 +508,7 @@ export const getAllPurchaseReturns = async ({
   if (purchaseInvoiceId) filter.purchaseInvoiceId = purchaseInvoiceId;
 
   const skip = (Number(page) - 1) * Number(limit);
-  const [data, total] = await Promise.all([
+  const [data, total, summary] = await Promise.all([
     PurchaseReturn.find(filter)
       .populate("vendorId", "name phone")
       .populate("warehouseId", "name code")
@@ -520,6 +521,7 @@ export const getAllPurchaseReturns = async ({
       .limit(Number(limit))
       .lean(),
     PurchaseReturn.countDocuments(filter),
+    aggregateDocumentListSummary(PurchaseReturn, filter),
   ]);
 
   const enriched = data.map(({ items, ...row }) => ({
@@ -534,6 +536,7 @@ export const getAllPurchaseReturns = async ({
     page: Number(page),
     totalPages: Math.ceil(total / Number(limit)),
     hasNext: Number(page) < Math.ceil(total / Number(limit)),
+    summary,
   };
 };
 

@@ -3,10 +3,7 @@ import asyncHandler from "../../../utils/asyncHandler.js";
 import ApiResponse from "../../../utils/ApiResponse.js";
 import SalesInvoice from "../../sales/salesInvoice/salesInvoice.model.js";
 import PurchaseInvoice from "../../purchase/purchaseInvoice/purchaseInvoice.model.js";
-import {
-  purchaseInvoiceReportSort,
-  salesInvoiceReportSort,
-} from "../../../utils/documentSort.js";
+import { transactionListSort } from "../../../utils/documentSort.js";
 import SalesReturn from "../../sales/salesReturn/salesReturn.model.js";
 import PurchaseReturn from "../../purchase/purchaseReturn/purchaseReturn.model.js";
 import ReceiptPayment from "../../receipt-payment/receiptPayment.model.js";
@@ -251,13 +248,13 @@ export const dashboardReport = asyncHandler(async (req, res) => {
     SalesInvoice.find(invoiceFilter)
       .populate("customerId", "name")
       .select("invoiceNo invoiceDate customerId customerSnapshot grandTotal paymentStatus items")
-      .sort(salesInvoiceReportSort)
+      .sort(transactionListSort)
       .limit(5)
       .lean(),
     PurchaseInvoice.find(invoiceFilter)
       .populate("vendorId", "name")
       .select("invoiceNo purchaseDate vendorId vendorSnapshot grandTotal paymentStatus items status")
-      .sort(purchaseInvoiceReportSort)
+      .sort(transactionListSort)
       .limit(5)
       .lean(),
     Stock.find({

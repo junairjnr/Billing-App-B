@@ -148,7 +148,7 @@ export const listJournalEntries = async ({
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([
     JournalEntry.find(filter)
-      .sort({ entryDate: -1, createdAt: -1 })
+      .sort({ entryDate: -1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(Number(limit))
       .lean(),

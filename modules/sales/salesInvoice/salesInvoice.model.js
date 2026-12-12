@@ -367,6 +367,13 @@ const salesInvoiceSchema = new mongoose.Schema(
 
 // ── Indexes ───────────────────────────────────────────────────
 salesInvoiceSchema.index({ companyId: 1, branchId: 1, financialYearId: 1 });
+salesInvoiceSchema.index({
+  companyId: 1,
+  branchId: 1,
+  financialYearId: 1,
+  createdAt: -1,
+  _id: -1,
+});
 salesInvoiceSchema.index(
   { companyId: 1, invoiceNo: 1, financialYearId: 1 },
   { unique: true }

@@ -36,5 +36,12 @@ const expenseSchema = new mongoose.Schema(
 
 expenseSchema.index({ companyId: 1, financialYearId: 1, expenseNo: 1 }, { unique: true });
 expenseSchema.index({ companyId: 1, financialYearId: 1, date: -1 });
+expenseSchema.index({
+  companyId: 1,
+  branchId: 1,
+  financialYearId: 1,
+  createdAt: -1,
+  _id: -1,
+});
 
 export default mongoose.model("Expense", expenseSchema);

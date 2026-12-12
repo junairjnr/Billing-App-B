@@ -75,7 +75,7 @@ export const getNextSalesInvoiceNo = async (companyId, financialYearId, salesTyp
       invoiceNo: { $regex: invoiceNoPattern },
     },
     { invoiceNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -117,7 +117,7 @@ export const getNextPurchaseInvoiceNo = async (companyId, financialYearId) => {
       invoiceNo: { $regex: docNoPattern },
     },
     { invoiceNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -157,7 +157,7 @@ export const getNextSalesReturnNo = async (companyId, financialYearId, salesType
       returnNo: { $regex: docNoPattern },
     },
     { returnNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -196,7 +196,7 @@ export const getNextPurchaseReturnNo = async (companyId, financialYearId) => {
       returnNo: { $regex: docNoPattern },
     },
     { returnNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -230,7 +230,7 @@ export const getNextVoucherNo = async (companyId, financialYearId, voucherType) 
       voucherNo: { $regex: docNoPattern },
     },
     { voucherNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -263,7 +263,7 @@ export const getNextExpenseNo = async (companyId, financialYearId) => {
       expenseNo: { $regex: docNoPattern },
     },
     { expenseNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   );
 
   if (!last) return `${prefix}01`;
@@ -281,7 +281,7 @@ export const getNextJournalNo = async (companyId, financialYearId, session = nul
   const last = await JournalEntry.findOne(
     { companyId, financialYearId },
     { journalNo: 1 },
-    { sort: { createdAt: -1 } }
+    { sort: { createdAt: -1, _id: -1 } }
   ).session(session);
 
   if (!last) return `${prefix}-0001`;

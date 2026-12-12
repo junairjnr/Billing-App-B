@@ -32,6 +32,7 @@ import {
   purchaseReturnReportSort,
   salesInvoiceReportSort,
   salesReturnReportSort,
+  transactionListSort,
 } from "../../utils/documentSort.js";
 import {
   optionalEnum,
@@ -269,7 +270,7 @@ export const fetchOperationalReportRows = async (reportType, ctx) => {
       return StockLedger.find(filter)
         .populate({ path: "itemId", select: "name code uomId", populate: { path: "uomId", select: "name" } })
         .populate("warehouseId", "name code")
-        .sort({ createdAt: -1 })
+        .sort(transactionListSort)
         .limit(EXPORT_LIMIT)
         .lean();
     }
@@ -440,7 +441,7 @@ export const fetchOperationalReportRows = async (reportType, ctx) => {
       if (query.category) filter.category = query.category;
       Object.assign(filter, buildDateFilter(query, "date"));
       applyDocSearch(filter, query.search, ["expenseNo", "title"]);
-      return Expense.find(filter).select("expenseNo date category title amount paymentMode referenceNo notes").sort({ date: -1 }).limit(EXPORT_LIMIT).lean();
+      return Expense.find(filter).select("expenseNo date category title amount paymentMode referenceNo notes createdAt").sort(transactionListSort).limit(EXPORT_LIMIT).lean();
     }
     default:
       return undefined;

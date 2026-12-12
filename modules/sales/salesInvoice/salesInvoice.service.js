@@ -12,6 +12,7 @@ import { getNextSalesInvoiceNo } from "../../documentNumber/documentNumber.servi
 import { regexContains } from "../../../utils/escapeRegex.js";
 import { optionalObjectId, optionalSearchString } from "../../../utils/sanitizeInput.js";
 import { transactionListSort } from "../../../utils/documentSort.js";
+import { aggregateDocumentListSummary } from "../../../utils/listSummary.js";
 import {
   persistUnlinkedManualReturnsForCustomer,
   persistUnlinkedManualReturnsForInvoice,
@@ -344,7 +345,7 @@ export const getAllSalesInvoices = async ({
   }
 
   const skip = (page - 1) * limit;
-  const [data, total] = await Promise.all([
+  const [data, total, summary] = await Promise.all([
     SalesInvoice.find(filter)
       .populate("customerId",   "name phone")
       .populate("warehouseId",  "name code")
@@ -353,6 +354,7 @@ export const getAllSalesInvoices = async ({
       .sort(transactionListSort)
       .skip(skip).limit(limit).lean(),
     SalesInvoice.countDocuments(filter),
+    aggregateDocumentListSummary(SalesInvoice, filter),
   ]);
 
   const enriched = data.map(({ items, ...inv }) => {
@@ -375,6 +377,7 @@ export const getAllSalesInvoices = async ({
     page:       Number(page),
     totalPages: Math.ceil(total / limit),
     hasNext:    page < Math.ceil(total / limit),
+    summary,
   };
 };
 

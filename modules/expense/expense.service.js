@@ -6,6 +6,8 @@ import { getNextExpenseNo } from "../documentNumber/documentNumber.service.js";
 import { regexContains } from "../../utils/escapeRegex.js";
 import { optionalSearchString } from "../../utils/sanitizeInput.js";
 import { isBankPaymentMode, isCashPaymentMode } from "../../utils/paymentModes.js";
+import { transactionListSort } from "../../utils/documentSort.js";
+import { aggregateExpenseListSummary } from "../../utils/listSummary.js";
 
 const baseFilter = ({ companyId, branchId, financialYearId }) => ({
   companyId,
@@ -158,9 +160,10 @@ export const listExpenses = async (ctx, query) => {
   }
 
   const skip = (Number(page) - 1) * Number(limit);
-  const [data, total] = await Promise.all([
-    Expense.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(Number(limit)).lean(),
+  const [data, total, summary] = await Promise.all([
+    Expense.find(filter).sort(transactionListSort).skip(skip).limit(Number(limit)).lean(),
     Expense.countDocuments(filter),
+    aggregateExpenseListSummary(Expense, filter),
   ]);
 
   const totalPages = Math.ceil(total / Number(limit)) || 1;
@@ -172,5 +175,6 @@ export const listExpenses = async (ctx, query) => {
     limit: Number(limit),
     totalPages,
     hasNext: Number(page) < totalPages,
+    summary,
   };
 };

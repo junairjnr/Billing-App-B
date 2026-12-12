@@ -23,6 +23,7 @@ import { regexContains } from "../../utils/escapeRegex.js";
 import { optionalObjectId, optionalSearchString } from "../../utils/sanitizeInput.js";
 import { salesPartyListCustomerTypeFilter } from "../masters/customer/customer.service.js";
 import { isBankPaymentMode, isCashPaymentMode } from "../../utils/paymentModes.js";
+import { transactionListSort } from "../../utils/documentSort.js";
 import {
   getEffectiveInvoiceTotal,
   computeInvoiceBalance,
@@ -591,7 +592,7 @@ export const getAllVouchers = async ({
   const [data, total, summaryRows] = await Promise.all([
     ReceiptPayment.find(filter)
       .populate("partyId", "name phone")
-      .sort({ date: -1 })
+      .sort(transactionListSort)
       .skip(skip)
       .limit(Number(limit))
       .lean(),
