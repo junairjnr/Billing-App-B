@@ -8,7 +8,7 @@ import {
   getPurchaseReturnTaxTotals,
   withPurchaseReturnTaxTotals,
 } from "./purchaseReturnReport.tax.js";
-import { sumDocumentItemQty } from "../../../utils/discountTotals.js";
+import { getDocumentDiscountAmount, sumDocumentItemQty } from "../../../utils/discountTotals.js";
 
 export const purchaseReturnReport = asyncHandler(async (req, res) => {
   const {
@@ -63,7 +63,7 @@ export const purchaseReturnReport = asyncHandler(async (req, res) => {
       .populate("warehouseId", "name code")
       .populate("purchaseInvoiceId", "invoiceNo vendorInvoiceNo")
       .select(
-        "returnNo returnDate returnMode purchaseInvoiceId originalInvoiceNo referenceInvoiceNo vendorInvoiceNo vendorId vendorSnapshot warehouseId items netAmount totalSGST totalCGST totalTax grandTotal status"
+        "returnNo returnDate returnMode purchaseInvoiceId originalInvoiceNo referenceInvoiceNo vendorInvoiceNo vendorId vendorSnapshot warehouseId items netAmount totalSGST totalCGST totalTax roundOff grandTotal status"
       )
       .sort(purchaseReturnReportSort)
       .skip(skip)
@@ -74,6 +74,7 @@ export const purchaseReturnReport = asyncHandler(async (req, res) => {
 
   const data = rawData.map((row) => ({
     ...withPurchaseReturnTaxTotals(row),
+    discountAmount: getDocumentDiscountAmount(row),
     totalQty: sumDocumentItemQty(row.items),
   }));
 
@@ -90,12 +91,14 @@ export const purchaseReturnReport = asyncHandler(async (req, res) => {
       acc.totalTax += tax.totalTax;
       acc.grandTotal += row.grandTotal ?? 0;
       acc.totalQty += sumDocumentItemQty(row.items);
+      acc.totalDiscount += getDocumentDiscountAmount(row);
       if (row.returnMode === "invoice") acc.invoiceModeCount += 1;
       if (row.returnMode === "manual") acc.manualModeCount += 1;
       return acc;
     },
     {
       totalNetAmount: 0,
+      totalDiscount: 0,
       totalQty: 0,
       totalSGST: 0,
       totalCGST: 0,
@@ -109,6 +112,7 @@ export const purchaseReturnReport = asyncHandler(async (req, res) => {
   summary.totalReturns = total;
   summary.totalQty = Number(summary.totalQty.toFixed(3));
   summary.totalNetAmount = Number(summary.totalNetAmount.toFixed(2));
+  summary.totalDiscount = Number(summary.totalDiscount.toFixed(2));
   summary.totalSGST = Number(summary.totalSGST.toFixed(2));
   summary.totalCGST = Number(summary.totalCGST.toFixed(2));
   summary.totalTax = Number(summary.totalTax.toFixed(2));

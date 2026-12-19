@@ -64,7 +64,7 @@ export const salesReport = asyncHandler(async (req, res) => {
       .populate("warehouseId", "name code")
       .populate("priceLevelId", "name taxPercent")
       .select(
-        "invoiceNo invoiceDate salesType customerId customerSnapshot warehouseId priceLevelSnapshot items cashDiscountAmt netAmount totalSGST totalCGST totalTax grandTotal status createdAt"
+        "invoiceNo invoiceDate salesType customerId customerSnapshot warehouseId priceLevelSnapshot items cashDiscountAmt netAmount totalSGST totalCGST totalTax roundOff grandTotal status createdAt"
       )
       .sort(salesInvoiceReportSort)
       .skip(skip)

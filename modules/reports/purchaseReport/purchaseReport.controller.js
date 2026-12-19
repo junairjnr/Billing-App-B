@@ -8,7 +8,7 @@ import {
   getPurchaseInvoiceTaxTotals,
   withPurchaseInvoiceTaxTotals,
 } from "./purchaseReport.tax.js";
-import { sumDocumentItemQty } from "../../../utils/discountTotals.js";
+import { getDocumentDiscountAmount, sumDocumentItemQty } from "../../../utils/discountTotals.js";
 
 
 // ── 2. PURCHASE REPORT ────────────────────────────────────────
@@ -62,7 +62,7 @@ export const purchaseReport = asyncHandler(async (req, res) => {
     PurchaseInvoice.find(filter)
       .populate("vendorId",    "name phone")
       .populate("warehouseId", "name code")
-      .select("invoiceNo vendorInvoiceNo purchaseDate vendorId vendorSnapshot warehouseId items netAmount totalSGST totalCGST totalTax grandTotal status")
+      .select("invoiceNo vendorInvoiceNo purchaseDate vendorId vendorSnapshot warehouseId items cashDiscountAmt netAmount totalSGST totalCGST totalTax roundOff grandTotal status")
       .sort(purchaseInvoiceReportSort)
       .skip(skip)
       .limit(Number(limit))
@@ -72,12 +72,13 @@ export const purchaseReport = asyncHandler(async (req, res) => {
 
   const data = rawData.map((row) => ({
     ...withPurchaseInvoiceTaxTotals(row),
+    discountAmount: getDocumentDiscountAmount(row),
     totalQty: sumDocumentItemQty(row.items),
   }));
 
   // Summary totals
   const allData = await PurchaseInvoice.find(filter)
-    .select("items netAmount totalSGST totalCGST totalTax grandTotal")
+    .select("items cashDiscountAmt netAmount totalSGST totalCGST totalTax grandTotal")
     .lean();
 
   const summary = allData.reduce(
@@ -89,10 +90,12 @@ export const purchaseReport = asyncHandler(async (req, res) => {
       acc.totalTax += tax.totalTax;
       acc.grandTotal += row.grandTotal ?? 0;
       acc.totalQty += sumDocumentItemQty(row.items);
+      acc.totalDiscount += getDocumentDiscountAmount(row);
       return acc;
     },
     {
       totalNetAmount: 0,
+      totalDiscount: 0,
       totalQty: 0,
       totalSGST: 0,
       totalCGST: 0,
@@ -104,6 +107,7 @@ export const purchaseReport = asyncHandler(async (req, res) => {
   summary.totalInvoices = total;
   summary.totalQty = Number(summary.totalQty.toFixed(3));
   summary.totalNetAmount = Number(summary.totalNetAmount.toFixed(2));
+  summary.totalDiscount = Number(summary.totalDiscount.toFixed(2));
   summary.totalSGST = Number(summary.totalSGST.toFixed(2));
   summary.totalCGST = Number(summary.totalCGST.toFixed(2));
   summary.totalTax = Number(summary.totalTax.toFixed(2));

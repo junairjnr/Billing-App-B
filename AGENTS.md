@@ -30,6 +30,12 @@ Node/Express + MongoDB/Mongoose API for BROZCO accounting/billing. Pair with `..
 
 `DELETE /api/sales/:id` — roles `admin`/`super_admin` only, FY must be open. Blocked if paid/returned/allocated. In one transaction: stock back via `adjustment_in`, journal reversed, snapshot saved in `DeletedDocument` (`modules/audit`), invoice hard-deleted. Numbering derives from the latest remaining invoice, so deleting the **last** invoice frees its number; deleting an earlier one leaves a gap. Sales invoices only (not purchase/returns/vouchers).
 
+## Report/list contract notes
+
+- Invoice/return list services also select `roundOff`; list `summary.discountAmount` feeds the "Total Discount" card.
+- Purchase / purchase-return reports return per-row `discountAmount`, `roundOff` and `summary.totalDiscount`.
+- Item-wise history rows carry document `roundOff` only on the first line of each document (round-off is document-level).
+
 ## Common pitfalls
 
 | Issue | Fix |

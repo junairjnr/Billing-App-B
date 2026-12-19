@@ -65,12 +65,17 @@ export const purchaseHistory = asyncHandler(async (req, res) => {
     .populate("warehouseId", "name code")
     .populate("items.itemId", "name code hsnCode")
     .select(
-      "invoiceNo purchaseDate vendorId vendorSnapshot warehouseId items grandTotal status createdAt"
+      "invoiceNo purchaseDate vendorId vendorSnapshot warehouseId items roundOff grandTotal status createdAt"
     )
     .sort(purchaseInvoiceReportSort)
     .lean();
 
+  // Round-off is document-level: carried once, on the first line shown for each document.
+  const roundOffSeen = new Set();
   const mapRow = (inv, itemRow) => {
+    const docKey = String(inv._id);
+    const roundOff = roundOffSeen.has(docKey) ? 0 : Number(inv.roundOff || 0);
+    roundOffSeen.add(docKey);
     const { sgst, cgst } = lineTax(itemRow);
     const taxableValue = Number(
       itemRow?.taxableValue ??
@@ -83,6 +88,7 @@ export const purchaseHistory = asyncHandler(async (req, res) => {
 
     return {
       _id: inv._id,
+      roundOff,
       invoiceNo: inv.invoiceNo,
       invoiceId: inv._id,
       purchaseDate: inv.purchaseDate,

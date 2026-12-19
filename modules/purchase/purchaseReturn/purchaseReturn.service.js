@@ -177,7 +177,7 @@ const buildManualPurchaseReturnLine = (dbItem, row, slNo) => {
     slNo,
     invoiceItemId: new mongoose.Types.ObjectId(),
     itemId: dbItem._id,
-    hsn: row.hsn || dbItem.hsn || "",
+    hsn: row.hsn || dbItem.hsn || dbItem.hsnCode || "",
     uomId: dbItem.uomId?._id ?? dbItem.uomId,
     rate,
     qty,
@@ -514,7 +514,7 @@ export const getAllPurchaseReturns = async ({
       .populate("warehouseId", "name code")
       .populate("purchaseInvoiceId", "invoiceNo vendorInvoiceNo purchaseDate")
       .select(
-        "returnNo returnDate returnMode purchaseInvoiceId originalInvoiceNo referenceInvoiceNo vendorInvoiceNo vendorId vendorSnapshot warehouseId netAmount grandTotal totalSGST totalCGST status createdAt items.qty items.discountAmt"
+        "returnNo returnDate returnMode purchaseInvoiceId originalInvoiceNo referenceInvoiceNo vendorInvoiceNo vendorId vendorSnapshot warehouseId netAmount grandTotal totalSGST totalCGST roundOff status createdAt items.qty items.discountAmt"
       )
       .sort(transactionListSort)
       .skip(skip)

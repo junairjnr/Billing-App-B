@@ -138,7 +138,7 @@ export const createPurchaseInvoice = async ({
       return {
         slNo: index + 1,
         itemId: row.itemId,
-        hsn:   row.hsn || dbItem.hsn || "",
+        hsn:   row.hsn || dbItem.hsn || dbItem.hsnCode || "",
         uomId: dbItem.uomId._id,
         rate:  row.rate,
         qty:   row.qty,
@@ -263,7 +263,7 @@ export const getAllPurchaseInvoices = async ({
       .populate("vendorId",    "name phone")
       .populate("warehouseId", "name code")
       .select(
-        "invoiceNo vendorInvoiceNo purchaseDate vendorId vendorSnapshot warehouseId netAmount grandTotal returnedAmount paidAmount balanceAmount paymentStatus status createdAt cashDiscountAmt totalSGST totalCGST items.qty items.discountAmt"
+        "invoiceNo vendorInvoiceNo purchaseDate vendorId vendorSnapshot warehouseId netAmount grandTotal returnedAmount paidAmount balanceAmount paymentStatus status createdAt cashDiscountAmt totalSGST totalCGST roundOff items.qty items.discountAmt"
       )
       .sort(transactionListSort)
       .skip(skip).limit(limit).lean(),

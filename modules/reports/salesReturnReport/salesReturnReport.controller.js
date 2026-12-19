@@ -68,7 +68,7 @@ export const salesReturnReport = asyncHandler(async (req, res) => {
       .populate("warehouseId", "name code")
       .populate("salesInvoiceId", "invoiceNo")
       .select(
-        "returnNo returnDate returnMode salesInvoiceId originalInvoiceNo referenceInvoiceNo salesType customerId customerSnapshot warehouseId priceLevelSnapshot items netAmount totalSGST totalCGST totalTax grandTotal status createdAt"
+        "returnNo returnDate returnMode salesInvoiceId originalInvoiceNo referenceInvoiceNo salesType customerId customerSnapshot warehouseId priceLevelSnapshot items netAmount totalSGST totalCGST totalTax roundOff grandTotal status createdAt"
       )
       .sort(salesReturnReportSort)
       .skip(skip)
