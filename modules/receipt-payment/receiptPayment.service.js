@@ -24,6 +24,7 @@ import { optionalObjectId, optionalSearchString } from "../../utils/sanitizeInpu
 import { salesPartyListCustomerTypeFilter } from "../masters/customer/customer.service.js";
 import { isBankPaymentMode, isCashPaymentMode } from "../../utils/paymentModes.js";
 import { transactionListSort } from "../../utils/documentSort.js";
+import { castFilterIdsForAggregate } from "../../utils/listSummary.js";
 import {
   getEffectiveInvoiceTotal,
   computeInvoiceBalance,
@@ -598,7 +599,7 @@ export const getAllVouchers = async ({
       .lean(),
     ReceiptPayment.countDocuments(filter),
     ReceiptPayment.aggregate([
-      { $match: filter },
+      { $match: castFilterIdsForAggregate(filter) },
       {
         $group: {
           _id: null,

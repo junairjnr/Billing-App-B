@@ -26,6 +26,10 @@ Node/Express + MongoDB/Mongoose API for BROZCO accounting/billing. Pair with `..
 5. Prefer fixing in service layer; keep controllers thin
 6. After behavior changes, update this file and `PRODUCTION_READINESS_REPORT.md` when relevant
 
+## Invoice deletion (approved)
+
+`DELETE /api/sales/:id` — roles `admin`/`super_admin` only, FY must be open. Blocked if paid/returned/allocated. In one transaction: stock back via `adjustment_in`, journal reversed, snapshot saved in `DeletedDocument` (`modules/audit`), invoice hard-deleted. Numbering derives from the latest remaining invoice, so deleting the **last** invoice frees its number; deleting an earlier one leaves a gap. Sales invoices only (not purchase/returns/vouchers).
+
 ## Common pitfalls
 
 | Issue | Fix |
@@ -34,6 +38,7 @@ Node/Express + MongoDB/Mongoose API for BROZCO accounting/billing. Pair with `..
 | Role permissions save fails on `.` keys | Never use `Map` for permission maps |
 | `/branches` list | Returns a **plain array**, not `{ data, total }` |
 | List Grand Total page-only | Document/expense lists return `summary` via `utils/listSummary.js` (full filter) |
+| Aggregate `$match` returns 0 / nothing | Mongoose does **not** cast aggregate filters; tenant ids are strings. Wrap with `castFilterIdsForAggregate` (`utils/listSummary.js`) or `new ObjectId()` |
 
 ## Commands
 

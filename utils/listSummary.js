@@ -1,4 +1,38 @@
 /** Full-filter totals for paginated document lists (not page-only). */
+import mongoose from "mongoose";
+
+const OBJECT_ID_HEX = /^[a-f\d]{24}$/i;
+
+/**
+ * Mongoose casts find()/countDocuments() filters but NOT aggregate $match.
+ * Tenant ids arrive as strings (req.companyId etc.), so without this the
+ * aggregate matched nothing and list totals came back as 0.
+ * Casts 24-hex strings on `_id` / `*Id` keys (also inside $in/$or/$and).
+ */
+export const castFilterIdsForAggregate = (value, key = "") => {
+  if (Array.isArray(value)) {
+    return value.map((v) => castFilterIdsForAggregate(v, key));
+  }
+  if (typeof value === "string") {
+    return (key === "_id" || /Id$/.test(key)) && OBJECT_ID_HEX.test(value)
+      ? new mongoose.Types.ObjectId(value)
+      : value;
+  }
+  if (
+    value &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        // operator keys ($in, $ne…) keep the parent field name; $or/$and arrays reset it
+        castFilterIdsForAggregate(v, k.startsWith("$") && k !== "$or" && k !== "$and" ? key : k),
+      ])
+    );
+  }
+  return value;
+};
 
 const money = (n) => Number((Number(n) || 0).toFixed(2));
 const qty = (n) => Number((Number(n) || 0).toFixed(3));
@@ -20,7 +54,7 @@ const emptyDocumentSummary = () => ({
  */
 export const aggregateDocumentListSummary = async (Model, filter) => {
   const [row] = await Model.aggregate([
-    { $match: filter },
+    { $match: castFilterIdsForAggregate(filter) },
     {
       $group: {
         _id: null,
@@ -76,7 +110,7 @@ export const aggregateDocumentListSummary = async (Model, filter) => {
 
 export const aggregateExpenseListSummary = async (Model, filter) => {
   const [row] = await Model.aggregate([
-    { $match: filter },
+    { $match: castFilterIdsForAggregate(filter) },
     {
       $group: {
         _id: null,

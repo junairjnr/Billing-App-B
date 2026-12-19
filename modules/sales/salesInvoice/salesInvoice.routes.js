@@ -1,6 +1,7 @@
 import express from "express";
 import ctrl from "./salesInvoice.controller.js";
 import protect from "../../../middlewares/authHandler.js";
+import roleGuard from "../../../middlewares/roleGuard.js";
 import fyScope, { blockIfClosed } from "../../../middlewares/fyScope.js";
 // import { roleGuard } from "../../middleware/roleGuard.js";
 
@@ -12,5 +13,6 @@ router.use(fyScope);
 router.get("/", ctrl.getAll);
 router.get("/:id", ctrl.getOne);
 router.post("/add", blockIfClosed, ctrl.create);
+router.delete("/:id", blockIfClosed, roleGuard("admin", "super_admin"), ctrl.remove);
 
 export default router;
