@@ -204,3 +204,116 @@ export const getStockLedger = async ({
 
   return { data, total, page, totalPages: Math.ceil(total / limit) };
 };
+// ── Reversal helpers for approved "delete last document" flows ─────────────
+
+/**
+ * Weighted-average cost before an IN movement, derived from the cost after it.
+ * Only valid when no other cost-changing IN happened since (caller checks).
+ * Returns null when it cannot be derived (previous qty 0 → avg is irrelevant).
+ */
+export const computeAvgCostBeforeIn = ({ avgAfter, qtyBefore, qtyIn, rate }) => {
+  if (!(qtyBefore > 0) || !(rate > 0)) return null;
+  const before = (avgAfter * (qtyBefore + qtyIn) - qtyIn * rate) / qtyBefore;
+  return Number.isFinite(before) && before >= 0 ? before : null;
+};
+
+const COST_IN_TYPES = ["purchase_in", "sales_return", "transfer_in", "opening_stock"];
+
+/** Throws unless every (warehouse,item) has enough stock to take `rows` out. */
+export const assertStockAvailable = async ({ companyId, financialYearId, rows }) => {
+  const need = new Map();
+  for (const r of rows) {
+    const key = `${r.warehouseId}|${r.itemId}`;
+    need.set(key, (need.get(key) ?? 0) + Number(r.qty));
+  }
+  for (const [key, qty] of need) {
+    const [warehouseId, itemId] = key.split("|");
+    const stock = await Stock.findOne({ companyId, financialYearId, warehouseId, itemId });
+    if ((stock?.qty ?? 0) + 1e-9 < qty) {
+      throw new ApiError(
+        400,
+        `Cannot delete: stock already used (available ${stock?.qty ?? 0}, needs ${qty} to reverse). ` +
+          "Reverse the later sales/returns first."
+      );
+    }
+  }
+};
+
+const ledgerRowsFor = (companyId, financialYearId, referenceType, referenceId, types, session) =>
+  StockLedger.find({
+    companyId, financialYearId, referenceType, referenceId, movementType: { $in: types },
+  })
+    .sort({ _id: -1 })
+    .session(session ?? null);
+
+/** Undo IN movements (purchase_in / sales_return) with adjustment_out; restores avg cost when derivable. */
+export const reverseInMovements = async (
+  { companyId, branchId, financialYearId, referenceType, referenceId, referenceNo, notes },
+  session = null
+) => {
+  const rows = await ledgerRowsFor(
+    companyId, financialYearId, referenceType, referenceId,
+    ["purchase_in", "sales_return"], session
+  );
+  await assertStockAvailable({
+    companyId, financialYearId,
+    rows: rows.map((r) => ({ warehouseId: r.warehouseId, itemId: r.itemId, qty: r.qty })),
+  });
+
+  for (const row of rows) {
+    const laterCostIn = await StockLedger.exists({
+      companyId, financialYearId,
+      warehouseId: row.warehouseId, itemId: row.itemId,
+      movementType: { $in: COST_IN_TYPES }, rate: { $gt: 0 },
+      _id: { $gt: row._id },
+    }).session(session ?? null);
+
+    const before = laterCostIn
+      ? null
+      : await (async () => {
+          const st = await Stock.findOne({
+            companyId, financialYearId, warehouseId: row.warehouseId, itemId: row.itemId,
+          }).session(session ?? null);
+          return computeAvgCostBeforeIn({
+            avgAfter: st?.avgCost ?? 0,
+            qtyBefore: row.balanceQty - row.qty,
+            qtyIn: row.qty,
+            rate: row.rate,
+          });
+        })();
+
+    await moveStock({
+      companyId, branchId, financialYearId,
+      warehouseId: row.warehouseId, itemId: row.itemId,
+      movementType: "adjustment_out", qty: row.qty, rate: 0,
+      referenceType, referenceId, referenceNo, notes,
+    }, session);
+
+    if (before !== null) {
+      const st = await Stock.findOne({
+        companyId, financialYearId, warehouseId: row.warehouseId, itemId: row.itemId,
+      }).session(session ?? null);
+      st.avgCost = Number(before.toFixed(4));
+      await st.save(session ? { session } : undefined);
+    }
+  }
+};
+
+/** Undo OUT movements (sales_out / purchase_return) with adjustment_in at rate 0 (avg cost untouched). */
+export const reverseOutMovements = async (
+  { companyId, branchId, financialYearId, referenceType, referenceId, referenceNo, notes },
+  session = null
+) => {
+  const rows = await ledgerRowsFor(
+    companyId, financialYearId, referenceType, referenceId,
+    ["sales_out", "purchase_return"], session
+  );
+  for (const row of rows) {
+    await moveStock({
+      companyId, branchId, financialYearId,
+      warehouseId: row.warehouseId, itemId: row.itemId,
+      movementType: "adjustment_in", qty: row.qty, rate: 0,
+      referenceType, referenceId, referenceNo, notes,
+    }, session);
+  }
+};

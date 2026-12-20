@@ -4,7 +4,8 @@ import PurchaseInvoice from "../purchaseInvoice/purchaseInvoice.model.js";
 import Customer from "../../masters/customer/customer.model.js";
 import Item from "../../masters/item/item.model.js";
 import Warehouse from "../../warehouse/warehouse.model.js";
-import { moveStock } from "../../stock/stock.services.js";
+import { moveStock, reverseOutMovements } from "../../stock/stock.services.js";
+import { assertLatestDocument, saveDeletedSnapshot } from "../../../utils/documentDeletion.js";
 import ApiError from "../../../utils/ApiError.js";
 import { withTransaction, sessionOpts } from "../../../utils/withTransaction.js";
 import { getNextPurchaseReturnNo } from "../../documentNumber/documentNumber.service.js";
@@ -551,4 +552,70 @@ export const getOnePurchaseReturn = async (companyId, returnId) => {
 
   if (!purchaseReturn) throw new ApiError(404, "Purchase return not found");
   return purchaseReturn;
+};
+
+// ── Delete the LAST purchase return (admin / super admin only; route-guarded) ──
+/**
+ * Undoes a purchase return completely: returned stock comes back in, the original
+ * invoice's returnedAmount / balance / payment status are restored, snapshot kept,
+ * return deleted. (Purchase returns post no journal entry.)
+ */
+export const deletePurchaseReturn = async ({
+  companyId, branchId, financialYearId, returnId, userId, userRole, reason,
+}) => {
+  return withTransaction(async (session) => {
+    const ret = await PurchaseReturn.findOne({
+      _id: returnId, companyId, branchId, financialYearId,
+    }).session(session);
+    if (!ret) throw new ApiError(404, "Purchase return not found");
+
+    await assertLatestDocument({
+      Model: PurchaseReturn,
+      numberField: "returnNo",
+      doc: ret,
+      scope: { companyId, financialYearId },
+      label: "purchase return",
+      session,
+    });
+
+    if (Number(ret.appliedCreditAmount || 0) > 0.009 && ret.returnMode !== "invoice") {
+      throw new ApiError(
+        400,
+        "Cannot delete: this manual return's credit has already been applied to invoice balances."
+      );
+    }
+
+    let invoice = null;
+    if (ret.returnMode === "invoice" && ret.purchaseInvoiceId) {
+      invoice = await PurchaseInvoice.findOne({ _id: ret.purchaseInvoiceId, companyId }).session(session);
+      if (!invoice) throw new ApiError(404, "Original purchase invoice not found");
+    }
+
+    await reverseOutMovements({
+      companyId, branchId, financialYearId,
+      referenceType: "PurchaseReturn",
+      referenceId: ret._id,
+      referenceNo: ret.returnNo,
+      notes: `Deleted purchase return ${ret.returnNo}`,
+    }, session);
+
+    if (invoice) {
+      invoice.returnedAmount = Math.max(
+        0,
+        Number(((invoice.returnedAmount || 0) - Number(ret.grandTotal || 0)).toFixed(2))
+      );
+      recalcPaymentStatus(invoice);
+      await invoice.save(sessionOpts(session));
+    }
+
+    await saveDeletedSnapshot({
+      companyId, branchId, financialYearId,
+      documentType: "PurchaseReturn", doc: ret, documentNo: ret.returnNo,
+      userId, userRole, reason,
+    }, session);
+
+    await PurchaseReturn.deleteOne({ _id: ret._id }, sessionOpts(session));
+
+    return { _id: ret._id, returnNo: ret.returnNo };
+  });
 };

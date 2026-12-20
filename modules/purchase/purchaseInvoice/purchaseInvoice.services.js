@@ -5,7 +5,11 @@ import Item            from "../../masters/item/item.model.js";
 import { moveStock }   from "../../stock/stock.services.js";
 import ApiError        from "../../../utils/ApiError.js";
 import { withTransaction, sessionOpts } from "../../../utils/withTransaction.js";
-import { postPurchaseInvoice } from "../../accounting/journal/posting.service.js";
+import { postPurchaseInvoice, reverseDocumentJournal } from "../../accounting/journal/posting.service.js";
+import Allocation from "../../receipt-payment/allocation.model.js";
+import PurchaseReturn from "../purchaseReturn/purchaseReturn.model.js";
+import { reverseInMovements } from "../../stock/stock.services.js";
+import { assertLatestDocument, saveDeletedSnapshot } from "../../../utils/documentDeletion.js";
 import {
   persistUnlinkedManualReturnsForVendor,
   persistUnlinkedManualReturnsForInvoice,
@@ -325,4 +329,72 @@ export const getOnePurchaseInvoice = async (companyId, invoiceId) => {
     balanceAmount: computeInvoiceBalance(invoice),
     paymentStatus: computePaymentStatus(invoice),
   };
+};
+// ── Delete the LAST purchase invoice (admin / super admin only; route-guarded) ──
+/**
+ * Removes the invoice completely so its number is reused by the next one:
+ *  - latest invoice of the series only; blocked if paid / returned / allocated,
+ *  - stock from the purchase is taken back out (blocked if it was already sold),
+ *  - journal reversed (net zero on every account / vendor ledger),
+ *  - snapshot kept in DeletedDocument, invoice hard-deleted.
+ */
+export const deletePurchaseInvoice = async ({
+  companyId, branchId, financialYearId, invoiceId, userId, userRole, reason,
+}) => {
+  return withTransaction(async (session) => {
+    const invoice = await PurchaseInvoice.findOne({
+      _id: invoiceId, companyId, branchId, financialYearId,
+    }).session(session);
+    if (!invoice) throw new ApiError(404, "Purchase invoice not found");
+
+    await assertLatestDocument({
+      Model: PurchaseInvoice,
+      numberField: "invoiceNo",
+      doc: invoice,
+      scope: { companyId, financialYearId },
+      label: "purchase invoice",
+      session,
+    });
+
+    if (Number(invoice.paidAmount || 0) > 0 || Number(invoice.returnedAmount || 0) > 0) {
+      throw new ApiError(400, "Cannot delete: payments or returns are recorded against this invoice. Reverse them first.");
+    }
+    const [allocation, purchaseReturn] = await Promise.all([
+      Allocation.findOne({ companyId, invoiceId: invoice._id }).session(session),
+      PurchaseReturn.findOne({ companyId, purchaseInvoiceId: invoice._id, isActive: { $ne: false } }).session(session),
+    ]);
+    if (allocation) {
+      throw new ApiError(400, "Cannot delete: a payment is allocated to this invoice. Remove the payment first.");
+    }
+    if (purchaseReturn) {
+      throw new ApiError(400, "Cannot delete: a purchase return exists for this invoice.");
+    }
+
+    // Stock availability is verified for all lines before anything is changed.
+    await reverseInMovements({
+      companyId, branchId, financialYearId,
+      referenceType: "PurchaseInvoice",
+      referenceId: invoice._id,
+      referenceNo: invoice.invoiceNo,
+      notes: `Deleted purchase invoice ${invoice.invoiceNo}`,
+    }, session);
+
+    await reverseDocumentJournal({
+      companyId, branchId, financialYearId,
+      referenceType: "PurchaseInvoice",
+      referenceId: invoice._id,
+      entryDate: new Date(),
+      userId,
+    }, session);
+
+    await saveDeletedSnapshot({
+      companyId, branchId, financialYearId,
+      documentType: "PurchaseInvoice", doc: invoice, documentNo: invoice.invoiceNo,
+      userId, userRole, reason,
+    }, session);
+
+    await PurchaseInvoice.deleteOne({ _id: invoice._id }, sessionOpts(session));
+
+    return { _id: invoice._id, invoiceNo: invoice.invoiceNo };
+  });
 };

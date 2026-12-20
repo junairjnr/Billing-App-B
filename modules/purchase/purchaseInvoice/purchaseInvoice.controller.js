@@ -40,4 +40,17 @@ const create = asyncHandler(async (req, res) => {
   res.status(201).json(new ApiResponse(201, data, "Purchase invoice created"));
 });
 
-export default { getAll, getOne, create };
+const remove = asyncHandler(async (req, res) => {
+  const data = await purchaseService.deletePurchaseInvoice({
+    companyId: req.companyId,
+    branchId: req.branchId,
+    financialYearId: req.fyId,
+    invoiceId: req.params.id,
+    userId: req.user.id,
+    userRole: req.user.role,
+    reason: req.body?.reason,
+  });
+  res.json(new ApiResponse(200, data, "Purchase invoice deleted"));
+});
+
+export default { getAll, getOne, create, remove };

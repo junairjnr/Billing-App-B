@@ -11,6 +11,7 @@ import { postSalesInvoice, reverseDocumentJournal } from "../../accounting/journ
 import Allocation from "../../receipt-payment/allocation.model.js";
 import SalesReturn from "../salesReturn/salesReturn.model.js";
 import DeletedDocument from "../../audit/deletedDocument.model.js";
+import { assertLatestDocument } from "../../../utils/documentDeletion.js";
 import { getNextSalesInvoiceNo } from "../../documentNumber/documentNumber.service.js";
 import { regexContains } from "../../../utils/escapeRegex.js";
 import { optionalObjectId, optionalSearchString } from "../../../utils/sanitizeInput.js";
@@ -429,8 +430,8 @@ export const getOneSalesInvoice = async (companyId, invoiceId) => {
  *  - blocking if payments or returns exist against it,
  *  - reversing stock (adjustment_in ledger rows) and the journal (reversal entry),
  *  - saving a full snapshot in DeletedDocument for audit.
- * Because the next number is derived from the latest remaining invoice,
- * deleting the LAST invoice makes the next one reuse the same number.
+ * Only the LAST invoice of its series (company/FY/salesType) can be deleted, so the next
+ * number (derived from the latest remaining invoice) reuses the freed number — no gaps.
  */
 export const deleteSalesInvoice = async ({
   companyId, branchId, financialYearId, invoiceId, userId, userRole, reason,
@@ -440,6 +441,15 @@ export const deleteSalesInvoice = async ({
       _id: invoiceId, companyId, branchId, financialYearId,
     }).session(session);
     if (!invoice) throw new ApiError(404, "Sales invoice not found");
+
+    await assertLatestDocument({
+      Model: SalesInvoice,
+      numberField: "invoiceNo",
+      doc: invoice,
+      scope: { companyId, financialYearId, salesType: invoice.salesType },
+      label: `${invoice.salesType} sales invoice`,
+      session,
+    });
 
     if (Number(invoice.paidAmount || 0) > 0 || Number(invoice.returnedAmount || 0) > 0) {
       throw new ApiError(400, "Cannot delete: payments or returns are recorded against this invoice. Reverse them first.");

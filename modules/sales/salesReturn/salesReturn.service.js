@@ -7,7 +7,8 @@ import Item from "../../masters/item/item.model.js";
 import PriceLevel from "../../masters/priceLevel/priceLevel.model.js";
 import Warehouse from "../../warehouse/warehouse.model.js";
 import Branch from "../../branch/branch.model.js";
-import { moveStock } from "../../stock/stock.services.js";
+import { moveStock, reverseInMovements } from "../../stock/stock.services.js";
+import { assertLatestDocument, saveDeletedSnapshot } from "../../../utils/documentDeletion.js";
 import ApiError from "../../../utils/ApiError.js";
 import { withTransaction, sessionOpts } from "../../../utils/withTransaction.js";
 import { getNextSalesReturnNo } from "../../documentNumber/documentNumber.service.js";
@@ -617,4 +618,71 @@ export const getOneSalesReturn = async (companyId, returnId) => {
 
   if (!salesReturn) throw new ApiError(404, "Sales return not found");
   return salesReturn;
+};
+
+// ── Delete the LAST sales return (admin / super admin only; route-guarded) ──
+/**
+ * Undoes a sales return completely: stock goes back out, the original invoice's
+ * returnedAmount / balance / payment status are restored, snapshot kept, return deleted.
+ * (Sales returns post no journal entry, so there is nothing to reverse in accounts.)
+ */
+export const deleteSalesReturn = async ({
+  companyId, branchId, financialYearId, returnId, userId, userRole, reason,
+}) => {
+  return withTransaction(async (session) => {
+    const ret = await SalesReturn.findOne({
+      _id: returnId, companyId, branchId, financialYearId,
+    }).session(session);
+    if (!ret) throw new ApiError(404, "Sales return not found");
+
+    await assertLatestDocument({
+      Model: SalesReturn,
+      numberField: "returnNo",
+      doc: ret,
+      scope: { companyId, financialYearId, salesType: ret.salesType },
+      label: `${ret.salesType} sales return`,
+      session,
+    });
+
+    if (Number(ret.appliedCreditAmount || 0) > 0.009 && ret.returnMode !== "invoice") {
+      throw new ApiError(
+        400,
+        "Cannot delete: this manual return's credit has already been applied to invoice balances."
+      );
+    }
+
+    let invoice = null;
+    if (ret.returnMode === "invoice" && ret.salesInvoiceId) {
+      invoice = await SalesInvoice.findOne({ _id: ret.salesInvoiceId, companyId }).session(session);
+      if (!invoice) throw new ApiError(404, "Original sales invoice not found");
+    }
+
+    // Verifies stock for every line first, then reverses.
+    await reverseInMovements({
+      companyId, branchId, financialYearId,
+      referenceType: "SalesReturn",
+      referenceId: ret._id,
+      referenceNo: ret.returnNo,
+      notes: `Deleted sales return ${ret.returnNo}`,
+    }, session);
+
+    if (invoice) {
+      invoice.returnedAmount = Math.max(
+        0,
+        Number(((invoice.returnedAmount || 0) - Number(ret.grandTotal || 0)).toFixed(2))
+      );
+      recalcPaymentStatus(invoice);
+      await invoice.save(sessionOpts(session));
+    }
+
+    await saveDeletedSnapshot({
+      companyId, branchId, financialYearId,
+      documentType: "SalesReturn", doc: ret, documentNo: ret.returnNo,
+      userId, userRole, reason,
+    }, session);
+
+    await SalesReturn.deleteOne({ _id: ret._id }, sessionOpts(session));
+
+    return { _id: ret._id, returnNo: ret.returnNo };
+  });
 };

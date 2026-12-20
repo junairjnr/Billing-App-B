@@ -26,9 +26,12 @@ Node/Express + MongoDB/Mongoose API for BROZCO accounting/billing. Pair with `..
 5. Prefer fixing in service layer; keep controllers thin
 6. After behavior changes, update this file and `PRODUCTION_READINESS_REPORT.md` when relevant
 
-## Invoice deletion (approved)
+## Document deletion — last entry only (approved)
 
-`DELETE /api/sales/:id` — roles `admin`/`super_admin` only, FY must be open. Blocked if paid/returned/allocated. In one transaction: stock back via `adjustment_in`, journal reversed, snapshot saved in `DeletedDocument` (`modules/audit`), invoice hard-deleted. Numbering derives from the latest remaining invoice, so deleting the **last** invoice frees its number; deleting an earlier one leaves a gap. Sales invoices only (not purchase/returns/vouchers).
+`DELETE /api/sales/:id`, `/api/purchase/:id`, `/api/sales/returns/:id`, `/api/purchase/returns/:id` — roles `admin`/`super_admin` only, FY must be open. Only the **latest** document of its series (company + FY [+ salesType]) can be deleted (`utils/documentDeletion.js` → `assertLatestDocument`), so the next number reuses it with no gaps. In one transaction (all checks run before any change):
+- **Invoices** (sales/purchase): blocked if paid/returned/allocated or a return exists. Stock reversed (`adjustment_in` / `adjustment_out`; purchase stock must still be on hand), journal reversed (`reverseDocumentJournal`).
+- **Returns**: stock reversed, original invoice `returnedAmount`/balance/status restored. Manual returns whose credit was already applied to invoices are blocked. Returns post no journal today.
+- Snapshot saved in `DeletedDocument`, document hard-deleted. IN-reversals restore weighted avg cost only when no later cost-changing IN exists (`computeAvgCostBeforeIn`).
 
 ## Report/list contract notes
 
