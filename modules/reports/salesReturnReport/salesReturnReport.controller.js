@@ -84,13 +84,14 @@ export const salesReturnReport = asyncHandler(async (req, res) => {
   }));
 
   const allData = await SalesReturn.find(filter)
-    .select("items netAmount totalSGST totalCGST totalTax grandTotal salesType returnMode")
+    .select("items cashDiscountAmt netAmount totalSGST totalCGST totalTax grandTotal salesType returnMode")
     .lean();
 
   const summary = allData.reduce(
     (acc, row) => {
       const tax = getSalesReturnTaxTotals(row);
       acc.totalNetAmount += row.netAmount ?? 0;
+      acc.totalDiscount += getDocumentDiscountAmount(row);
       acc.totalSGST += tax.totalSGST;
       acc.totalCGST += tax.totalCGST;
       acc.totalTax += tax.totalTax;
@@ -104,6 +105,7 @@ export const salesReturnReport = asyncHandler(async (req, res) => {
     },
     {
       totalNetAmount: 0,
+      totalDiscount: 0,
       totalQty: 0,
       totalSGST: 0,
       totalCGST: 0,
@@ -119,6 +121,7 @@ export const salesReturnReport = asyncHandler(async (req, res) => {
   summary.totalReturns = total;
   summary.totalQty = Number(summary.totalQty.toFixed(3));
   summary.totalNetAmount = Number(summary.totalNetAmount.toFixed(2));
+  summary.totalDiscount = Number(summary.totalDiscount.toFixed(2));
   summary.totalSGST = Number(summary.totalSGST.toFixed(2));
   summary.totalCGST = Number(summary.totalCGST.toFixed(2));
   summary.totalTax = Number(summary.totalTax.toFixed(2));
